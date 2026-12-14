@@ -58,7 +58,7 @@ function speakSystem(text: string, lang: Lang, cfg: TtsLangSettings, token: stri
 let kokoroBackend: KokoroBackend = 'wasm'
 export const setKokoroBackend = (b: KokoroBackend) => (kokoroBackend = b)
 
-const KOKORO_REV = 2
+const KOKORO_REV = 3
 const inflight = new Map<string, Promise<string>>()
 
 function audioKey(input: SpeechInput, lang: Lang, cfg: TtsLangSettings) {

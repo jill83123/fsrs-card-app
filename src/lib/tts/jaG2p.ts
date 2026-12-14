@@ -208,10 +208,16 @@ function toTokens(input: Word[], known: Set<string>): Token[] {
 
 export async function japaneseToPhonemes(text: string): Promise<string> {
   const [tk, known] = await Promise.all([loadTokenizer(), loadJaWords()])
-  const words: Word[] = tk.tokenize(normalize(text)).flatMap((t): Word | Word[] => {
+  const normalized = normalize(text)
+  // a lone word (no spaces / punctuation) has no grammar: は／へ are not particles (wa / e)
+  const lone = !/[\s\p{P}\p{S}]/u.test(normalized.trim())
+  const words: Word[] = tk.tokenize(normalized).flatMap((t): Word | Word[] => {
     const surface = t.surface_form
-    const pron = t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : undefined
     const reading = t.reading && t.reading !== '*' ? t.reading : undefined
+    const pron =
+      t.pronunciation && t.pronunciation !== '*' && !(lone && t.pos === '助詞')
+        ? t.pronunciation
+        : undefined
     // MeCab splits runs like "?」" into separate symbols; kuromoji may not
     if (isSymbol(surface) && [...surface].length > 1) {
       return [...surface].map((c) => ({ surface: c, hira: c, charType: CT_SYMBOL }))
