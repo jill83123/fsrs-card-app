@@ -287,7 +287,7 @@ const { root: infoRoot, tip: infoTip, show: showInfoTip } = useTip()
 
     <!-- the arrows sit at a fixed height inside the card, so they stay put whatever the content -->
     <div class="relative mb-3" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
-      <section class="card relative flex min-h-80 flex-col" @click="revealed = true">
+      <section class="card relative flex min-h-80 flex-col">
         <!-- the incomplete warning, level with the eye icon; out of the flow, so switching between complete and
              incomplete cards never shifts the height -->
         <div class="absolute top-3 left-1/2 flex h-8 -translate-x-1/2 items-center gap-1.5">
@@ -310,7 +310,7 @@ const { root: infoRoot, tip: infoTip, show: showInfoTip } = useTip()
           class="absolute top-3 left-3 flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:text-primary"
           :aria-label="revealed ? '只看正面' : '顯示答案'"
           :title="revealed ? '只看正面' : '顯示答案'"
-          @click.stop="revealed = !revealed"
+          @click="revealed = !revealed"
         >
           <component :is="revealed ? Eye : EyeOff" :size="18" />
         </button>
