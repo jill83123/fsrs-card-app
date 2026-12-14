@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Download, Play } from '@lucide/vue'
+import { ChevronRight, Download, Play } from '@lucide/vue'
 import PillTabs from '../PillTabs.vue'
 import ToggleSwitch from '../ToggleSwitch.vue'
 import BottomSheet from '../BottomSheet.vue'
@@ -202,79 +202,11 @@ const clearOptions = [
       />
     </SettingRow>
 
-    <template v-if="cfg.engine === 'piper'">
-      <SettingRow label="人聲（模型）" stacked>
-        <SelectBox v-model="cfg.piperModel">
-          <option v-for="m in modelOptions" :key="m.id" :value="m.id">{{ m.label }}</option>
-        </SelectBox>
-      </SettingRow>
-      <SettingRow
-        v-if="usesKokoro"
-        label="Kokoro 執行方式"
-        :hint="
-          hasWebgpu
-            ? '這台裝置支援 WebGPU，可以選擇高速模式。'
-            : '這台裝置不支援 WebGPU，只能使用標準模式。'
-        "
-        stacked
-      >
-        <PillTabs
-          v-model="settings.device.tts.kokoroBackend"
-          :options="[
-            { value: 'wasm', label: `標準（${KOKORO_SIZE_MB.wasm}MB，較慢）` },
-            ...(hasWebgpu
-              ? [{ value: 'webgpu' as const, label: `高速（${KOKORO_SIZE_MB.webgpu}MB，WebGPU）` }]
-              : []),
-          ]"
-        />
-      </SettingRow>
-      <div
-        v-if="usesKokoro && unfinishedDiag"
-        class="space-y-1 rounded-2xl bg-surface-2 p-4 text-xs text-muted"
-      >
-        <p class="font-medium">上次 Kokoro 沒有正常完成</p>
-        <p>
-          模式：{{ unfinishedDiag.backend === 'webgpu' ? '高速（WebGPU）' : '標準' }}<br />
-          停在：{{ unfinishedDiag.stage }}<br />
-          時間：{{ new Date(unfinishedDiag.at).toLocaleString() }}
-        </p>
-        <p>若頁面被系統強制結束，會停在崩潰前的最後一步，可用來判斷是哪一步耗盡記憶體。</p>
-        <button class="underline" @click="dismissDiag">清除這則紀錄</button>
-      </div>
-      <div class="space-y-0.5 rounded-2xl bg-surface-2 p-4 text-xs text-muted">
-        <template v-if="usesKokoro">
-          <template v-if="lang === 'ja'">
-            <p>使用 Kokoro-82M（Apache-2.0），日文先用 kuromoji 斷詞再發音。</p>
-            <p>
-              第一次使用需下載模型約
-              {{ KOKORO_SIZE_MB[settings.device.tts.kokoroBackend] }}MB＋日文辭典約 17MB。
-            </p>
-          </template>
-          <template v-else>
-            <p>使用 Kokoro-82M（Apache-2.0）。</p>
-            <p>英文先查 misaki 發音字典（約 18 萬字），查不到的字才由 espeak-ng 推測。</p>
-            <p>
-              第一次使用需下載模型約
-              {{ KOKORO_SIZE_MB[settings.device.tts.kokoroBackend] }}MB＋發音字典約 1.5MB。
-            </p>
-            <p>日文也用 Kokoro 時，模型只需下載一次。</p>
-          </template>
-          <p>合成過的發音會保存，卡片出現前也會先在背景準備。</p>
-        </template>
-        <template v-else>
-          <p>Piper 官方聲音，搭配 espeak-ng 轉換發音。</p>
-          <p>第一次使用需下載約 81MB（espeak-ng 約 18MB＋聲音模型約 63MB），之後可離線使用。</p>
-          <p>KSS 語料的授權為 CC BY-NC-SA 4.0，僅限非商業用途。</p>
-        </template>
-        <p>載入失敗或模型不支援這個語言時，會自動改用系統語音。</p>
-        <div class="mt-2 flex items-center gap-2">
-          <button class="btn btn-soft btn-sm" :disabled="loading" @click="preload">
-            <Download :size="14" /> {{ isLoaded ? '重新檢查' : '預先下載' }}
-          </button>
-          <span v-if="loading && progress" class="truncate">{{ progress }}</span>
-        </div>
-      </div>
-    </template>
+    <SettingRow v-if="cfg.engine === 'piper'" label="人聲（模型）" stacked>
+      <SelectBox v-model="cfg.piperModel">
+        <option v-for="m in modelOptions" :key="m.id" :value="m.id">{{ m.label }}</option>
+      </SelectBox>
+    </SettingRow>
 
     <SettingRow :label="cfg.engine === 'piper' ? '備用系統語音' : '系統語音'" stacked>
       <SelectBox v-model="cfg.systemVoice">
@@ -314,42 +246,134 @@ const clearOptions = [
     <SettingRow label="自動朗讀單字" hint="單字卡出現時自動播放發音">
       <ToggleSwitch v-model="settings.device.tts.autoPlay" />
     </SettingRow>
-    <SettingRow
-      label="補齊發音"
-      hint="換新裝置後發音不會同步。選擇單字或例句，會在背景補齊缺少的發音。可離開此頁，但 App 要保持開啟。"
-      stacked
-    >
-      <div class="grid grid-cols-2 gap-2">
-        <template
-          v-for="k in [
-            { id: 'words', label: '單字' },
-            { id: 'examples', label: '例句' },
-          ] as const"
-          :key="k.id"
+
+    <details class="group" :open="!!unfinishedDiag || undefined">
+      <summary
+        class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted [&::-webkit-details-marker]:hidden"
+      >
+        <ChevronRight :size="16" class="transition-transform group-open:rotate-90" />
+        進階
+      </summary>
+      <div class="mt-4 space-y-5">
+        <SettingRow
+          v-if="cfg.engine === 'piper' && usesKokoro"
+          label="Kokoro 執行方式"
+          :hint="
+            hasWebgpu
+              ? '這台裝置支援 WebGPU，可以選擇高速模式。'
+              : '這台裝置不支援 WebGPU，只能使用標準模式。'
+          "
+          stacked
         >
-          <button
-            v-if="!backfill.progress[k.id]"
-            class="btn btn-soft btn-sm"
-            @click="backfill.start(k.id)"
-          >
-            補齊{{ k.label }}
-          </button>
-          <div
-            v-else
-            class="flex min-h-8 items-center justify-center gap-2 rounded-xl bg-surface-2 px-3 py-1 text-xs text-muted"
-          >
-            <span>
-              {{ k.label }} {{ backfill.progress[k.id]!.done }}/{{ backfill.progress[k.id]!.total }}
-            </span>
-            <button class="underline" @click="backfill.stop(k.id)">停止</button>
+          <PillTabs
+            v-model="settings.device.tts.kokoroBackend"
+            :options="[
+              { value: 'wasm', label: `標準（${KOKORO_SIZE_MB.wasm}MB，較慢）` },
+              ...(hasWebgpu
+                ? [
+                    {
+                      value: 'webgpu' as const,
+                      label: `高速（${KOKORO_SIZE_MB.webgpu}MB，WebGPU）`,
+                    },
+                  ]
+                : []),
+            ]"
+          />
+        </SettingRow>
+        <div
+          v-if="cfg.engine === 'piper' && usesKokoro && unfinishedDiag"
+          class="space-y-1 rounded-2xl bg-surface-2 p-4 text-xs text-muted"
+        >
+          <p class="font-medium">上次 Kokoro 沒有正常完成</p>
+          <p>
+            模式：{{ unfinishedDiag.backend === 'webgpu' ? '高速（WebGPU）' : '標準' }}<br />
+            停在：{{ unfinishedDiag.stage }}<br />
+            時間：{{ new Date(unfinishedDiag.at).toLocaleString() }}
+          </p>
+          <p>若頁面被系統強制結束，會停在崩潰前的最後一步，可用來判斷是哪一步耗盡記憶體。</p>
+          <button class="underline" @click="dismissDiag">清除這則紀錄</button>
+        </div>
+        <div
+          v-if="cfg.engine === 'piper'"
+          class="space-y-0.5 rounded-2xl bg-surface-2 p-4 text-xs text-muted"
+        >
+          <template v-if="usesKokoro">
+            <template v-if="lang === 'ja'">
+              <p>使用 Kokoro-82M（Apache-2.0），日文先用 kuromoji 斷詞再發音。</p>
+              <p>
+                第一次使用需下載模型約
+                {{ KOKORO_SIZE_MB[settings.device.tts.kokoroBackend] }}MB＋日文辭典約 17MB。
+              </p>
+            </template>
+            <template v-else>
+              <p>使用 Kokoro-82M（Apache-2.0）。</p>
+              <p>英文先查 misaki 發音字典（約 18 萬字），查不到的字才由 espeak-ng 推測。</p>
+              <p>
+                第一次使用需下載模型約
+                {{ KOKORO_SIZE_MB[settings.device.tts.kokoroBackend] }}MB＋發音字典約 1.5MB。
+              </p>
+              <p>日文也用 Kokoro 時，模型只需下載一次。</p>
+            </template>
+            <p>合成過的發音會保存，卡片出現前也會先在背景準備。</p>
+          </template>
+          <template v-else>
+            <p>Piper 官方聲音，搭配 espeak-ng 轉換發音。</p>
+            <p>第一次使用需下載約 81MB（espeak-ng 約 18MB＋聲音模型約 63MB），之後可離線使用。</p>
+            <p>KSS 語料的授權為 CC BY-NC-SA 4.0，僅限非商業用途。</p>
+          </template>
+          <p>載入失敗或模型不支援這個語言時，會自動改用系統語音。</p>
+          <div class="mt-2 flex items-center gap-2">
+            <button class="btn btn-soft btn-sm" :disabled="loading" @click="preload">
+              <Download :size="14" /> {{ isLoaded ? '重新檢查' : '預先下載' }}
+            </button>
+            <span v-if="loading && progress" class="truncate">{{ progress }}</span>
           </div>
-        </template>
+        </div>
+
+        <SettingRow
+          label="補齊發音"
+          hint="換新裝置後發音不會同步。選擇單字或例句，會在背景補齊缺少的發音。可離開此頁，但 App 要保持開啟。"
+          stacked
+        >
+          <div class="grid grid-cols-2 gap-2">
+            <template
+              v-for="k in [
+                { id: 'words', label: '單字' },
+                { id: 'examples', label: '例句' },
+              ] as const"
+              :key="k.id"
+            >
+              <button
+                v-if="!backfill.progress[k.id]"
+                class="btn btn-soft btn-sm"
+                @click="backfill.start(k.id)"
+              >
+                補齊{{ k.label }}
+              </button>
+              <div
+                v-else
+                class="flex min-h-8 items-center justify-center gap-2 rounded-xl bg-surface-2 px-3 py-1 text-xs text-muted"
+              >
+                <span>
+                  {{ k.label }} {{ backfill.progress[k.id]!.done }}/{{
+                    backfill.progress[k.id]!.total
+                  }}
+                </span>
+                <button class="underline" @click="backfill.stop(k.id)">停止</button>
+              </div>
+            </template>
+          </div>
+        </SettingRow>
+        <SettingRow
+          label="清除語音資料"
+          hint="清除已下載的語音模型或已合成的發音檔，需要時會重新下載或合成。"
+        >
+          <button class="btn btn-ghost btn-sm shrink-0 text-danger" @click="clearOpen = true">
+            清除
+          </button>
+        </SettingRow>
       </div>
-    </SettingRow>
-    <div class="space-y-1.5 text-xs text-muted">
-      <p>發音設定只存在這台裝置，不會同步。</p>
-      <button class="btn btn-ghost btn-sm" @click="clearOpen = true">清除語音資料</button>
-    </div>
+    </details>
 
     <BottomSheet v-model="clearOpen" title="清除語音資料">
       <div class="space-y-2">

@@ -178,7 +178,7 @@ Node 需要 `^22.18.0 || >=24.12.0`。路徑別名 `@` → `src/`。程式碼風
 - `src/views/CardEditView.vue` — 新增／編輯卡片（基本卡與單字卡），含詞義釘選與拖曳排序、例句依詞義分組（各組自己新增，例句可用「歸到詞義」面板歸類或移到其他詞義）、讀音自動產生、關聯編輯；儲存按鈕在右上角。
 - `src/views/StudyView.vue` — 複習／學習：依 `lib/session.ts` 的佇列出題、FSRS 評分與間隔預覽、復原（`undoLog`）、學習中卡片倒數。
 - `src/views/PracticeView.vue` — 不影響排程的練習：牌組挑選、卡片篩選、翻卡／拼寫／意思作答（也會讀 sessionStorage 的 `sr.practice.cards`）。
-- `src/views/SettingsView.vue` — 設定頁，以 `SettingsSection` 分區（id）：`appearance`、`study`、`fsrs`、`pos`、`tts`、`reading`、`dict`、`sync`、`reminder`、`archive`、`data`（匯出／匯入／清除）、`install`、`about`（版本與更新）。
+- `src/views/SettingsView.vue` — 設定頁，以 `SettingsSection` 分區（id），再依小標題分四組：偏好（`appearance`、`study`、`fsrs`、`reminder`）、卡片內容（`pos`、`reading`、`dict`、`tts`）、同步與資料（`sync`、`archive`、`data`）、App（`install`、`danger`＝重置所有設定與清除這台裝置的所有資料、`about`）。
 
 ## 元件（`src/components/`）
 
@@ -220,8 +220,8 @@ Node 需要 `^22.18.0 || >=24.12.0`。路徑別名 `@` → `src/`。程式碼風
 - `SettingsSection.vue` — 可收合的分區（`reset` 事件，支援 `#hash` 展開）；`SettingRow.vue` — 單列設定（標題＋說明＋右側控制）。
 - `PosSettings.vue` — 詞性選項管理（預設只能隱藏，自訂可刪，拖曳排序）。
 - `DictSettings.vue` — 字典連結管理（依語言分組）。
-- `ReadingSettings.vue` — 讀音風格（IPA／KK）與整批重產／清空讀音。
-- `TtsSettings.vue` — 語音：引擎／模型、Kokoro 下載與診斷、補產語音、快取清理。
+- `ReadingSettings.vue` — 讀音風格（IPA／KK），與整批補上／重產／清空英文讀音（抽屜）。
+- `TtsSettings.vue` — 語音：常用項（引擎、人聲、速度、試聽、自動朗讀）在上，Kokoro 執行方式／下載與診斷、補產語音、快取清理收在「進階」摺疊內。
 - `ReminderSettings.vue` — 每日提醒的時間、內容、本機開關與測試。
 - `SyncSettings.vue` — Worker 網址、連線 Google、同步／備份／還原／衝突。
 - `ArchiveSettings.vue` — 封存與已刪除牌組管理；`ArchivedDeckItem.vue`／`DeletedDeckItem.vue` 為其單列。

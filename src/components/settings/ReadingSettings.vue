@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import PillTabs from '../PillTabs.vue'
+import BottomSheet from '../BottomSheet.vue'
 import SettingRow from './SettingRow.vue'
 import { useData } from '@/stores/data'
 import { useSettings } from '@/stores/settings'
@@ -65,6 +66,20 @@ async function clearAll() {
   const ok = await rewrite(filled, true)
   ui.toast(`已清除 ${ok} 個讀音`, 'success')
 }
+
+// one button opens this list; each choice runs (and confirms) on its own
+const sheetOpen = ref(false)
+const options = [
+  { label: '補上缺少的', hint: '只替還沒有讀音的英文單字產生', run: fillMissing },
+  { label: '全部重新生成', hint: '用目前的格式取代所有讀音，包含手動輸入的', run: regenerateAll },
+  { label: '全部清除', hint: '清空所有英文單字的讀音', run: clearAll },
+].map((o) => ({
+  ...o,
+  run: () => {
+    sheetOpen.value = false
+    void o.run()
+  },
+}))
 </script>
 
 <template>
@@ -83,19 +98,25 @@ async function clearAll() {
       />
     </SettingRow>
 
-    <SettingRow
-      label="批次處理英文單字"
-      hint="已有的讀音不會自動改成新格式，需要的話請重新生成。"
-      stacked
-    >
-      <div v-if="progress" class="text-sm text-muted">
+    <SettingRow label="批次處理英文單字" hint="已有的讀音不會自動改成新格式，需要的話請重新生成。">
+      <span v-if="progress" class="shrink-0 text-xs text-muted">
         處理中 {{ progress.done }} / {{ progress.total }}
-      </div>
-      <div v-else class="grid grid-cols-3 gap-2">
-        <button class="btn btn-soft btn-sm" @click="fillMissing">補上缺少的</button>
-        <button class="btn btn-soft btn-sm" @click="regenerateAll">全部重新生成</button>
-        <button class="btn btn-ghost btn-sm text-danger" @click="clearAll">全部清除</button>
-      </div>
+      </span>
+      <button v-else class="btn btn-ghost btn-sm shrink-0" @click="sheetOpen = true">處理</button>
     </SettingRow>
+
+    <BottomSheet v-model="sheetOpen" title="批次處理英文單字">
+      <div class="space-y-2">
+        <button
+          v-for="o in options"
+          :key="o.label"
+          class="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-left transition active:scale-[0.99]"
+          @click="o.run()"
+        >
+          <span class="block font-semibold">{{ o.label }}</span>
+          <span class="block text-xs text-muted">{{ o.hint }}</span>
+        </button>
+      </div>
+    </BottomSheet>
   </div>
 </template>

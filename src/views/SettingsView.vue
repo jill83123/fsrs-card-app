@@ -168,333 +168,354 @@ const def = defaultSynced()
   <div>
     <PageHeader title="設定" hide-back />
 
-    <div class="space-y-4">
-      <!-- appearance -->
-      <SettingsSection
-        id="appearance"
-        title="外觀"
-        hint="主色、深色模式、卡片列表分組"
-        :icon="Palette"
-        resettable
-        @reset="settings.resetSynced('appearance')"
-      >
-        <SettingRow label="主色" stacked>
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              v-for="c in PRIMARY_PRESETS"
-              :key="c"
-              class="size-9 rounded-full ring-offset-2 ring-offset-surface transition"
-              :class="s.appearance.primary.toLowerCase() === c ? 'ring-2 ring-ink' : ''"
-              :style="{ background: c }"
-              :aria-label="c"
-              @click="s.appearance.primary = c"
-            />
-            <label
-              class="relative flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]"
-              title="自訂顏色"
-            >
-              <input
-                v-model="s.appearance.primary"
-                type="color"
-                class="absolute inset-0 opacity-0"
+    <div class="space-y-7">
+      <div class="space-y-3">
+        <h2 class="px-1 text-xs font-semibold text-muted">偏好</h2>
+        <!-- appearance -->
+        <SettingsSection
+          id="appearance"
+          title="外觀"
+          hint="主色、深色模式、卡片列表分組"
+          :icon="Palette"
+          resettable
+          @reset="settings.resetSynced('appearance')"
+        >
+          <SettingRow label="主色" stacked>
+            <div class="flex flex-wrap items-center gap-3">
+              <button
+                v-for="c in PRIMARY_PRESETS"
+                :key="c"
+                class="size-9 rounded-full ring-offset-2 ring-offset-surface transition"
+                :class="s.appearance.primary.toLowerCase() === c ? 'ring-2 ring-ink' : ''"
+                :style="{ background: c }"
+                :aria-label="c"
+                @click="s.appearance.primary = c"
               />
-            </label>
-          </div>
-        </SettingRow>
-        <SettingRow label="深色模式" hint="首頁右上角也能切換" stacked>
-          <PillTabs
-            v-model="s.appearance.theme"
-            :options="[
-              { value: 'system', label: '跟隨系統' },
-              { value: 'light', label: '淺色' },
-              { value: 'dark', label: '深色' },
-            ]"
-          />
-        </SettingRow>
-        <SettingRow label="卡片列表分組" hint="每幾張卡片顯示一條數量分隔線，0 為不顯示">
-          <NumberStepper v-model="s.appearance.listGroupSize" :max="100" />
-        </SettingRow>
-      </SettingsSection>
-
-      <!-- study -->
-      <SettingsSection
-        id="study"
-        title="學習"
-        hint="換日時間、每日上限、新卡順序"
-        :icon="GraduationCap"
-        resettable
-        @reset="resetStudy"
-      >
-        <SettingRow
-          label="換日時間"
-          hint-below
-          :hint="[
-            '這個時間之前的複習，會算在前一天。',
-            `例如設 ${formatHour(s.study.rolloverHour)}，凌晨 ${formatHour(Math.max(0, s.study.rolloverHour - 1))} 的複習會記在前一天。`,
-            '修改後只會重新歸類最近兩天的紀錄。',
-          ]"
-          stacked
-        >
-          <SelectBox v-model.number="rolloverHour">
-            <option v-for="h in 13" :key="h" :value="h - 1">
-              {{ formatHour(h - 1) }}{{ h - 1 === def.study.rolloverHour ? '（預設）' : '' }}
-            </option>
-          </SelectBox>
-        </SettingRow>
-        <SettingRow label="每日新卡上限" :hint="`預設 ${def.study.newPerDay}，牌組可以個別覆寫`">
-          <NumberStepper v-model="s.study.newPerDay" :max="9999" />
-        </SettingRow>
-        <SettingRow
-          label="每日複習上限"
-          :hint="`預設 ${def.study.reviewPerDay}，學習中的卡片不受限制`"
-        >
-          <NumberStepper v-model="s.study.reviewPerDay" :max="99999" :step="10" />
-        </SettingRow>
-        <SettingRow label="新卡順序" stacked>
-          <PillTabs
-            v-model="s.study.newOrder"
-            :options="[
-              { value: 'created', label: '依建立順序' },
-              { value: 'random', label: '隨機' },
-            ]"
-          />
-        </SettingRow>
-      </SettingsSection>
-
-      <!-- fsrs -->
-      <SettingsSection
-        id="fsrs"
-        title="FSRS 排程"
-        hint="目標熟悉度、間隔與學習步驟"
-        :icon="BrainCircuit"
-        resettable
-        @reset="settings.resetSynced('fsrs')"
-      >
-        <SettingRow :label="`目標熟悉度 ${retentionPct}%`" stacked>
-          <RangeSlider
-            v-model="retentionPct"
-            :min="70"
-            :max="99"
-            :step="1"
-            :ticks="RETENTION_TICKS"
-            :labels="[
-              { value: 70, label: '70%' },
-              { value: 80, label: '80%' },
-              { value: 90, label: '90%（預設）' },
-              { value: 99, label: '99%' },
-            ]"
-          />
-          <div
-            class="flex gap-2.5 rounded-2xl px-4 py-3 text-sm"
-            :class="impactWarn ? 'bg-warn/15' : 'bg-primary-soft'"
-          >
-            <component
-              :is="impactWarn ? TriangleAlert : Info"
-              :size="16"
-              class="mt-0.5 shrink-0"
-              :class="impactWarn ? 'text-warn' : 'text-primary'"
-            />
-            <div class="space-y-0.5">
-              <!-- the first line is a heading for the lines below -->
-              <p class="mb-1 font-semibold">{{ impactLines[0] }}</p>
-              <p v-for="line in impactLines.slice(1)" :key="line">{{ line }}</p>
+              <label
+                class="relative flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]"
+                title="自訂顏色"
+              >
+                <input
+                  v-model="s.appearance.primary"
+                  type="color"
+                  class="absolute inset-0 opacity-0"
+                />
+              </label>
             </div>
-          </div>
-        </SettingRow>
-        <SettingRow label="最大間隔（天）" :hint="`預設 ${def.fsrs.maximumInterval}`">
-          <NumberStepper v-model="s.fsrs.maximumInterval" :min="1" :max="36500" :step="30" />
-        </SettingRow>
-        <SettingRow label="間隔隨機化（fuzz）" hint="避免同一天學的卡片擠在同一天到期">
-          <ToggleSwitch v-model="s.fsrs.enableFuzz" />
-        </SettingRow>
-        <details class="group" :open="!stepsOk || !relearnOk || undefined">
-          <summary
-            class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted [&::-webkit-details-marker]:hidden"
-          >
-            <ChevronRight :size="16" class="transition-transform group-open:rotate-90" />
-            進階
-          </summary>
-          <div class="mt-4 space-y-5">
-            <div class="space-y-0.5 text-xs text-muted">
-              <p>新卡或忘記的卡片會先在同一天內短期重複，走完步驟才交給 FSRS 以天排程。</p>
-              <p>留空表示不做當天的短期複習。</p>
-            </div>
-            <SettingRow
-              label="學習步驟"
-              :hint="[
-                '新卡的短期間隔，用空白分隔，例如「1m 10m」。',
-                `m 分、h 時、d 天，預設 ${def.fsrs.learningSteps}`,
+          </SettingRow>
+          <SettingRow label="深色模式" hint="首頁右上角也能切換" stacked>
+            <PillTabs
+              v-model="s.appearance.theme"
+              :options="[
+                { value: 'system', label: '跟隨系統' },
+                { value: 'light', label: '淺色' },
+                { value: 'dark', label: '深色' },
               ]"
-              stacked
+            />
+          </SettingRow>
+          <SettingRow label="卡片列表分組" hint="每幾張卡片顯示一條數量分隔線，0 為不顯示">
+            <NumberStepper v-model="s.appearance.listGroupSize" :max="100" />
+          </SettingRow>
+        </SettingsSection>
+
+        <!-- study -->
+        <SettingsSection
+          id="study"
+          title="學習"
+          hint="換日時間、每日上限、新卡順序"
+          :icon="GraduationCap"
+          resettable
+          @reset="resetStudy"
+        >
+          <SettingRow
+            label="換日時間"
+            hint-below
+            :hint="[
+              '這個時間之前的複習，會算在前一天。',
+              `例如設 ${formatHour(s.study.rolloverHour)}，凌晨 ${formatHour(Math.max(0, s.study.rolloverHour - 1))} 的複習會記在前一天。`,
+              '修改後只會重新歸類最近兩天的紀錄。',
+            ]"
+            stacked
+          >
+            <SelectBox v-model.number="rolloverHour">
+              <option v-for="h in 13" :key="h" :value="h - 1">
+                {{ formatHour(h - 1) }}{{ h - 1 === def.study.rolloverHour ? '（預設）' : '' }}
+              </option>
+            </SelectBox>
+          </SettingRow>
+          <SettingRow label="每日新卡上限" :hint="`預設 ${def.study.newPerDay}，牌組可以個別覆寫`">
+            <NumberStepper v-model="s.study.newPerDay" :max="9999" />
+          </SettingRow>
+          <SettingRow
+            label="每日複習上限"
+            :hint="`預設 ${def.study.reviewPerDay}，學習中的卡片不受限制`"
+          >
+            <NumberStepper v-model="s.study.reviewPerDay" :max="99999" :step="10" />
+          </SettingRow>
+          <SettingRow label="新卡順序" stacked>
+            <PillTabs
+              v-model="s.study.newOrder"
+              :options="[
+                { value: 'created', label: '依建立順序' },
+                { value: 'random', label: '隨機' },
+              ]"
+            />
+          </SettingRow>
+        </SettingsSection>
+
+        <!-- fsrs -->
+        <SettingsSection
+          id="fsrs"
+          title="FSRS 排程"
+          hint="目標熟悉度、間隔與學習步驟"
+          :icon="BrainCircuit"
+          resettable
+          @reset="settings.resetSynced('fsrs')"
+        >
+          <SettingRow :label="`目標熟悉度 ${retentionPct}%`" stacked>
+            <RangeSlider
+              v-model="retentionPct"
+              :min="70"
+              :max="99"
+              :step="1"
+              :ticks="RETENTION_TICKS"
+              :labels="[
+                { value: 70, label: '70%' },
+                { value: 80, label: '80%' },
+                { value: 90, label: '90%（預設）' },
+                { value: 99, label: '99%' },
+              ]"
+            />
+            <div
+              class="flex gap-2.5 rounded-2xl px-4 py-3 text-sm"
+              :class="impactWarn ? 'bg-warn/15' : 'bg-primary-soft'"
             >
-              <input
-                v-model="s.fsrs.learningSteps"
-                class="input"
-                :class="{ 'border-danger!': !stepsOk }"
+              <component
+                :is="impactWarn ? TriangleAlert : Info"
+                :size="16"
+                class="mt-0.5 shrink-0"
+                :class="impactWarn ? 'text-warn' : 'text-primary'"
               />
-            </SettingRow>
-            <SettingRow
-              label="重新學習步驟"
-              :hint="`忘記後的短期間隔。預設 ${def.fsrs.relearningSteps}`"
-              stacked
+              <div class="space-y-0.5">
+                <!-- the first line is a heading for the lines below -->
+                <p class="mb-1 font-semibold">{{ impactLines[0] }}</p>
+                <p v-for="line in impactLines.slice(1)" :key="line">{{ line }}</p>
+              </div>
+            </div>
+          </SettingRow>
+          <SettingRow label="最大間隔（天）" :hint="`預設 ${def.fsrs.maximumInterval}`">
+            <NumberStepper v-model="s.fsrs.maximumInterval" :min="1" :max="36500" :step="30" />
+          </SettingRow>
+          <SettingRow label="間隔隨機化（fuzz）" hint="避免同一天學的卡片擠在同一天到期">
+            <ToggleSwitch v-model="s.fsrs.enableFuzz" />
+          </SettingRow>
+          <details class="group" :open="!stepsOk || !relearnOk || undefined">
+            <summary
+              class="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted [&::-webkit-details-marker]:hidden"
             >
-              <input
-                v-model="s.fsrs.relearningSteps"
-                class="input"
-                :class="{ 'border-danger!': !relearnOk }"
-              />
-            </SettingRow>
+              <ChevronRight :size="16" class="transition-transform group-open:rotate-90" />
+              進階
+            </summary>
+            <div class="mt-4 space-y-5">
+              <div class="space-y-0.5 text-xs text-muted">
+                <p>新卡或忘記的卡片會先在同一天內短期重複，走完步驟才交給 FSRS 以天排程。</p>
+                <p>留空表示不做當天的短期複習。</p>
+              </div>
+              <SettingRow
+                label="學習步驟"
+                :hint="[
+                  '新卡的短期間隔，用空白分隔，例如「1m 10m」。',
+                  `m 分、h 時、d 天，預設 ${def.fsrs.learningSteps}`,
+                ]"
+                stacked
+              >
+                <input
+                  v-model="s.fsrs.learningSteps"
+                  class="input"
+                  :class="{ 'border-danger!': !stepsOk }"
+                />
+              </SettingRow>
+              <SettingRow
+                label="重新學習步驟"
+                :hint="`忘記後的短期間隔。預設 ${def.fsrs.relearningSteps}`"
+                stacked
+              >
+                <input
+                  v-model="s.fsrs.relearningSteps"
+                  class="input"
+                  :class="{ 'border-danger!': !relearnOk }"
+                />
+              </SettingRow>
+            </div>
+          </details>
+        </SettingsSection>
+
+        <SettingsSection
+          id="reminder"
+          title="每日提醒"
+          hint="定時通知還沒完成的複習與新學習"
+          :icon="Bell"
+        >
+          <ReminderSettings />
+        </SettingsSection>
+      </div>
+
+      <div class="space-y-3">
+        <h2 class="px-1 text-xs font-semibold text-muted">卡片內容</h2>
+        <SettingsSection
+          id="pos"
+          title="詞性選項"
+          hint="英文、日文、韓文的詞性清單"
+          :icon="Tags"
+          resettable
+          @reset="settings.resetPos()"
+        >
+          <PosSettings />
+        </SettingsSection>
+
+        <SettingsSection
+          id="reading"
+          title="讀音"
+          hint="英文讀音格式（IPA / KK）與批次生成"
+          :icon="Languages"
+          resettable
+          @reset="settings.resetSynced('reading')"
+        >
+          <ReadingSettings />
+        </SettingsSection>
+
+        <SettingsSection
+          id="dict"
+          title="字典"
+          hint="查詢用的字典網址"
+          :icon="BookOpen"
+          resettable
+          @reset="settings.resetSynced('dictionaries')"
+        >
+          <DictSettings />
+        </SettingsSection>
+
+        <SettingsSection
+          id="tts"
+          title="發音（TTS）"
+          hint="各語言的聲音與速度，只存在這台裝置"
+          :icon="Volume2"
+          resettable
+          @reset="settings.resetDevice('tts')"
+        >
+          <TtsSettings />
+        </SettingsSection>
+      </div>
+
+      <div class="space-y-3">
+        <h2 class="px-1 text-xs font-semibold text-muted">同步與資料</h2>
+
+        <SettingsSection
+          id="sync"
+          title="Google Drive 同步與備份"
+          hint="多裝置同步、雲端備份與還原"
+          :icon="Cloud"
+        >
+          <SyncSettings />
+        </SettingsSection>
+
+        <SettingsSection
+          id="archive"
+          title="封存與最近刪除"
+          hint="還原封存或刪除的牌組"
+          :icon="Archive"
+        >
+          <ArchiveSettings />
+        </SettingsSection>
+
+        <SettingsSection id="data" title="資料" hint="匯出與還原資料" :icon="Database">
+          <div class="grid grid-cols-2 gap-2">
+            <button class="btn btn-ghost" @click="exportJson">
+              <Download :size="16" /> 匯出資料
+            </button>
+            <button class="btn btn-ghost" @click="fileInput?.click()">
+              <Upload :size="16" /> 還原資料
+            </button>
+            <input
+              ref="fileInput"
+              type="file"
+              accept="application/json,.json"
+              class="hidden"
+              @change="onImport"
+            />
           </div>
-        </details>
-      </SettingsSection>
+        </SettingsSection>
+      </div>
 
-      <SettingsSection
-        id="pos"
-        title="詞性選項"
-        hint="英文、日文、韓文的詞性清單"
-        :icon="Tags"
-        resettable
-        @reset="settings.resetPos()"
-      >
-        <PosSettings />
-      </SettingsSection>
+      <div class="space-y-3">
+        <h2 class="px-1 text-xs font-semibold text-muted">App</h2>
+        <SettingsSection
+          id="install"
+          title="安裝應用程式"
+          hint="加入主畫面，像一般 App 開啟"
+          :icon="Smartphone"
+        >
+          <p v-if="pwa.installed" class="text-xs text-muted">已安裝，目前就是從 App 開啟。</p>
+          <div v-else-if="pwa.canInstall" class="flex items-center justify-between gap-3">
+            <p class="text-xs text-muted">安裝後可從主畫面或桌面直接開啟。</p>
+            <button class="btn btn-primary shrink-0 py-2" @click="installApp">
+              <Download :size="16" /> 安裝
+            </button>
+          </div>
+          <div v-else-if="pwa.isIos" class="space-y-0.5 text-xs text-muted">
+            <p>iPhone / iPad 請用 Safari 開啟，然後：</p>
+            <p>1. 點下方的「分享」按鈕</p>
+            <p>2. 選「加入主畫面」</p>
+          </div>
+          <div v-else class="space-y-0.5 text-xs text-muted">
+            <p>目前瀏覽器沒有提供一鍵安裝。</p>
+            <p>請從瀏覽器選單選擇「安裝應用程式」或「加入主畫面」。</p>
+          </div>
+        </SettingsSection>
 
-      <SettingsSection
-        id="tts"
-        title="發音（TTS）"
-        hint="各語言的聲音與速度"
-        :icon="Volume2"
-        resettable
-        @reset="settings.resetDevice('tts')"
-      >
-        <TtsSettings />
-      </SettingsSection>
-
-      <SettingsSection
-        id="reading"
-        title="讀音"
-        hint="英文讀音格式（IPA / KK）與批次生成"
-        :icon="Languages"
-        resettable
-        @reset="settings.resetSynced('reading')"
-      >
-        <ReadingSettings />
-      </SettingsSection>
-
-      <SettingsSection
-        id="dict"
-        title="字典"
-        hint="查詢用的字典網址"
-        :icon="BookOpen"
-        resettable
-        @reset="settings.resetSynced('dictionaries')"
-      >
-        <DictSettings />
-      </SettingsSection>
-
-      <SettingsSection
-        id="sync"
-        title="Google Drive 同步與備份"
-        hint="多裝置同步、雲端備份與還原"
-        :icon="Cloud"
-      >
-        <SyncSettings />
-      </SettingsSection>
-
-      <SettingsSection
-        id="reminder"
-        title="每日提醒"
-        hint="定時通知還沒完成的複習與新學習"
-        :icon="Bell"
-      >
-        <ReminderSettings />
-      </SettingsSection>
-
-      <SettingsSection
-        id="archive"
-        title="封存與最近刪除"
-        hint="還原封存或刪除的牌組"
-        :icon="Archive"
-      >
-        <ArchiveSettings />
-      </SettingsSection>
-
-      <SettingsSection id="data" title="資料" hint="匯出、匯入與清除資料" :icon="Database">
-        <div class="grid grid-cols-2 gap-2">
-          <button class="btn btn-ghost" @click="exportJson">
-            <Download :size="16" /> 匯出資料
-          </button>
-          <button class="btn btn-ghost" @click="fileInput?.click()">
-            <Upload :size="16" /> 還原資料
-          </button>
-        </div>
-        <input
-          ref="fileInput"
-          type="file"
-          accept="application/json,.json"
-          class="hidden"
-          @change="onImport"
-        />
-        <button class="btn btn-ghost -mt-2 w-full text-danger" @click="wipe">
-          <Trash2 :size="16" /> 清除這台裝置的所有資料
-        </button>
-      </SettingsSection>
-
-      <SettingsSection
-        id="install"
-        title="安裝應用程式"
-        hint="加入主畫面，像一般 App 開啟"
-        :icon="Smartphone"
-      >
-        <p v-if="pwa.installed" class="text-sm text-muted">已安裝，目前就是從 App 開啟。</p>
-        <div v-else-if="pwa.canInstall" class="flex items-center justify-between gap-3">
-          <p class="text-sm text-muted">安裝後可從主畫面或桌面直接開啟。</p>
-          <button class="btn btn-primary shrink-0 py-2" @click="installApp">
-            <Download :size="16" /> 安裝
-          </button>
-        </div>
-        <div v-else-if="pwa.isIos" class="space-y-0.5 text-sm text-muted">
-          <p>iPhone / iPad 請用 Safari 開啟，然後：</p>
-          <p>1. 點下方的「分享」按鈕</p>
-          <p>2. 選「加入主畫面」</p>
-        </div>
-        <div v-else class="space-y-0.5 text-sm text-muted">
-          <p>目前瀏覽器沒有提供一鍵安裝。</p>
-          <p>請從瀏覽器選單選擇「安裝應用程式」或「加入主畫面」。</p>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection id="about" title="版本與更新" :hint="appVersion" :icon="Info">
-        <div class="flex items-center justify-between gap-3">
-          <p class="text-sm text-muted">
-            {{
-              pwa.needRefresh
-                ? '新版本已下載，重新整理後就會套用。'
-                : 'App 會自動檢查更新，有新版本時會提示。'
-            }}
-          </p>
-          <button
-            v-if="pwa.needRefresh"
-            class="btn btn-primary shrink-0 py-2"
-            @click="pwa.update()"
-          >
-            <RefreshCw :size="16" /> 更新到新版本
-          </button>
-          <button
-            v-else
-            class="btn btn-soft shrink-0 py-2"
-            :disabled="pwa.checking"
-            @click="checkUpdate"
-          >
-            <RefreshCw :size="16" :class="{ 'animate-spin': pwa.checking }" />
-            {{ pwa.checking ? '檢查中…' : '檢查更新' }}
-          </button>
-        </div>
-      </SettingsSection>
-
-      <button class="btn btn-ghost min-h-12 w-full text-danger" @click="resetAll">
-        <RotateCcw :size="16" /> 重置所有設定
-      </button>
+        <SettingsSection
+          id="danger"
+          title="危險操作"
+          hint="重置設定、清除這台裝置的資料"
+          :icon="TriangleAlert"
+        >
+          <div class="space-y-2">
+            <button class="btn btn-ghost w-full text-danger" @click="resetAll">
+              <RotateCcw :size="16" /> 重置所有設定
+            </button>
+            <button class="btn btn-ghost w-full text-danger" @click="wipe">
+              <Trash2 :size="16" /> 清除這台裝置的所有資料
+            </button>
+          </div>
+        </SettingsSection>
+        <SettingsSection id="about" title="版本與更新" :hint="appVersion" :icon="Info">
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-xs text-muted">
+              {{
+                pwa.needRefresh
+                  ? '新版本已下載，重新整理後就會套用。'
+                  : 'App 會自動檢查更新，有新版本時會提示。'
+              }}
+            </p>
+            <button
+              v-if="pwa.needRefresh"
+              class="btn btn-primary shrink-0 py-2"
+              @click="pwa.update()"
+            >
+              <RefreshCw :size="16" /> 更新到新版本
+            </button>
+            <button
+              v-else
+              class="btn btn-soft shrink-0 py-2"
+              :disabled="pwa.checking"
+              @click="checkUpdate"
+            >
+              <RefreshCw :size="16" :class="{ 'animate-spin': pwa.checking }" />
+              {{ pwa.checking ? '檢查中…' : '檢查更新' }}
+            </button>
+          </div>
+        </SettingsSection>
+      </div>
     </div>
   </div>
 </template>
