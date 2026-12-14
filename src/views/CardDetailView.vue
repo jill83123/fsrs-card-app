@@ -13,6 +13,7 @@ import {
   Pause,
   Pencil,
   Play,
+  RefreshCw,
   RotateCcw,
   Star,
   Trash2,
@@ -176,17 +177,23 @@ async function moveTo(deckId: string) {
   ui.toast('已移動', 'success')
 }
 // a clip that came out wrong: drop this card's stored clips so they are made again
+const regenerating = ref(false)
 async function regenSpeech() {
   const c = card.value
-  if (c?.type !== 'vocab') return
-  await regenerateSpeech(
-    [
-      { text: c.word, lang: c.lang, reading: c.reading },
-      ...c.examples.map((e) => ({ text: e.sentence, lang: c.lang })),
-    ],
-    (l) => settings.device.tts[l],
-  )
-  ui.toast('已重新生成發音', 'success')
+  if (c?.type !== 'vocab' || regenerating.value) return
+  regenerating.value = true
+  try {
+    await regenerateSpeech(
+      [
+        { text: c.word, lang: c.lang, reading: c.reading },
+        ...c.examples.map((e) => ({ text: e.sentence, lang: c.lang })),
+      ],
+      (l) => settings.device.tts[l],
+    )
+    ui.toast('已重新生成發音', 'success')
+  } finally {
+    regenerating.value = false
+  }
 }
 async function remove() {
   if (!card.value) return
@@ -323,6 +330,17 @@ const { root: infoRoot, tip: infoTip, show: showInfoTip } = useTip()
           :size="18"
           class="absolute top-[10px] right-[10px]"
         />
+        <!-- regenerates the stored clips, next to the speaker it belongs to -->
+        <button
+          v-if="card.type === 'vocab'"
+          class="absolute top-[10px] right-[46px] flex size-9 items-center justify-center rounded-lg text-muted transition hover:text-primary active:scale-95 disabled:opacity-50"
+          aria-label="重新生成發音"
+          title="重新生成發音"
+          :disabled="regenerating"
+          @click="regenSpeech"
+        >
+          <RefreshCw :size="16" :class="{ 'animate-spin': regenerating }" />
+        </button>
         <!-- arrows sit inside the card on both sides, level with the divider in the middle -->
         <template v-if="browseIndex >= 0">
           <button
@@ -476,14 +494,6 @@ const { root: infoRoot, tip: infoTip, show: showInfoTip } = useTip()
         </button>
       </section>
     </template>
-
-    <button
-      v-if="card.type === 'vocab'"
-      class="mt-8 mb-4 block w-full text-center text-xs text-muted underline"
-      @click="regenSpeech"
-    >
-      重新生成這張卡片的發音
-    </button>
 
     <MoveDeckSheet v-model="showMove" :current="card.deckId" @pick="moveTo" />
   </div>
